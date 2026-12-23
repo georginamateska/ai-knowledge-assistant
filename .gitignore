@@ -1,0 +1,14 @@
+# Python
+backend/venv/
+backend/.venv/
+backend/__pycache__/
+backend/.env
+
+# Data (user uploads and the vector database)
+backend/uploads/
+backend/chroma_db/
+
+# Angular
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/

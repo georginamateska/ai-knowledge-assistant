@@ -1,22 +1,8 @@
-import { Component, ElementRef, signal, viewChild } from '@angular/core';
-import { ChatMessage } from '../../models/chat.model';
+import { Component, ElementRef, signal, inject, viewChild } from '@angular/core';
+import { ChatMessage, Source } from '../../models/chat.model';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChatService } from '../../services/chat.service';
 
-const FAKE_ANSWERS: Omit<ChatMessage, 'id' | 'role'>[] = [
-  {
-    text: 'Machine learning is a field where algorithms learn patterns from data instead of following hand-written rules. The document describes three main types: supervised, unsupervised and reinforcement learning.',
-    sources: [
-      { documentName: 'Machine Learning Basics.pdf', page: 12 },
-      { documentName: 'Machine Learning Basics.pdf', page: 15 },
-    ],
-  },
-  {
-    text: 'The paper evaluates its model on two benchmarks and reports an improvement over the baseline, mainly because of the larger training set.',
-    sources: [{ documentName: 'Research Paper - NLP.pdf', page: 7 }],
-  },
-  {
-    text: 'I could not find an answer to that in your documents. Try rephrasing the question, or upload a document that covers this topic.',
-  },
-];
 
 @Component({
   selector: 'app-chat',
@@ -25,6 +11,8 @@ const FAKE_ANSWERS: Omit<ChatMessage, 'id' | 'role'>[] = [
   styleUrl: './chat.css',
 })
 export class Chat {
+  private chatService = inject(ChatService);
+
   messages = signal<ChatMessage[]>([
     {
       id: 1,
@@ -39,7 +27,6 @@ export class Chat {
   chatBox = viewChild<ElementRef<HTMLElement>>('chatBox');
 
   private nextId = 2;
-  private answerIndex = 0;
 
   onInput(event: Event) {
     this.draft.set((event.target as HTMLInputElement).value);
@@ -57,19 +44,28 @@ export class Chat {
     this.isTyping.set(true);
     this.scrollToBottom();
 
-    setTimeout(() => {
-      const answer = FAKE_ANSWERS[this.answerIndex % FAKE_ANSWERS.length];
-      this.answerIndex++;
-
-      this.messages.update((list) => [
-        ...list,
-        { id: this.nextId++, role: 'assistant', ...answer },
-      ]);
-      this.isTyping.set(false);
-      this.scrollToBottom();
-    }, 1200);
+    this.chatService.ask(text).subscribe({
+      next: (answer) => this.addAssistantMessage(answer.text, answer.sources),
+      error: (err: HttpErrorResponse) => {
+        const detail = 
+        err.status === 0
+        ? 'Could not reach the server. Is the backend running?'
+        : (err.error?.detail ?? 'Something went wrong. Please try again.');
+        this.addAssistantMessage(`⚠️ ${detail}`);
+      },
+    })
   }
 
+  private addAssistantMessage(text: string, sources?: Source[]){
+     this.messages.update((list) => [
+      ...list,
+      { id: this.nextId++, role: 'assistant', text, sources },
+    ]);
+    this.isTyping.set(false);
+    this.scrollToBottom();
+  }
+
+  
   private scrollToBottom() {
     setTimeout(() => {
       const el = this.chatBox()?.nativeElement;
