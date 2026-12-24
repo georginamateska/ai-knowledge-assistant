@@ -59,6 +59,19 @@ def index_document(doc_id: int, name: str, pages: list[dict]) -> int:
 def delete_document_chunks(doc_id: int) -> None:
     collection.delete(where={"doc_id": doc_id})
 
+def search_chunks(query: str, k: int = TOP_K) -> list[tuple[str, dict]]:
+    """Retrieval only: return relevant (chunk, metadata) pairs, no LLM."""
+    count = collection.count()
+    if count == 0:
+        return []
+    q_vec = ollama.embed(model=EMBED_MODEL, input="search_query: " + query).embeddings[0]
+    results = collection.query(query_embeddings=[q_vec], n_results=min(k, count))
+    return [
+        (c, m)
+        for c, m, d in zip(results["documents"][0], results["metadatas"][0], results["distances"][0])
+        if 1 - d >= MIN_SIMILARITY
+    ]
+
 
 def answer(question: str) -> dict:
     count = collection.count()
